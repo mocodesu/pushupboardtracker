@@ -9,7 +9,7 @@
     <title>Push-up board tracker</title>
     <meta
       name="claude:search"
-      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions, and lets you show or hide UI sections with checkboxes."
+      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions with sound and haptics, and lets you show or hide UI sections with checkboxes."
     />
     <style>
       :root {
@@ -126,6 +126,19 @@
         white-space: nowrap;
         border: 0;
       }
+      .ios-haptic {
+        position: fixed;
+        right: 6px;
+        bottom: 6px;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        opacity: 0.01;
+        pointer-events: none;
+        z-index: -1;
+      }
 
       .topbar {
         max-width: 1100px;
@@ -154,6 +167,55 @@
         letter-spacing: -0.01em;
         margin: 0 0 12px;
         color: var(--ink);
+      }
+
+      .fx-toggles {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .fx-btn {
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--mut);
+        box-shadow: var(--shadow-sm);
+        transition:
+          background-color 0.16s ease,
+          color 0.16s ease,
+          border-color 0.16s ease,
+          transform 0.12s ease,
+          box-shadow 0.16s ease,
+          opacity 0.16s ease;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .fx-btn svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+      }
+      .fx-btn:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+      .fx-btn:active {
+        transform: scale(0.92);
+      }
+      .fx-btn.on {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+      }
+      .fx-btn:focus-visible {
+        outline: 2px solid #3b82f6;
+        outline-offset: 2px;
       }
 
       .layout {
@@ -1099,9 +1161,63 @@
     </style>
   </head>
   <body>
+    <input
+      type="checkbox"
+      switch
+      id="iosHaptic"
+      class="ios-haptic"
+      aria-hidden="true"
+      tabindex="-1"
+    />
+
     <header class="topbar">
       <div>
         <h1>Push-up board tracker</h1>
+      </div>
+      <div class="fx-toggles" role="group" aria-label="Sound and haptics">
+        <button
+          id="fxSound"
+          class="fx-btn on"
+          type="button"
+          aria-pressed="true"
+          title="Sound effects"
+          aria-label="Sound effects"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 9v6h4l5 4V5L8 9H4z" />
+            <path d="M16 8.5a5 5 0 0 1 0 7" />
+            <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+          </svg>
+        </button>
+        <button
+          id="fxHaptic"
+          class="fx-btn on"
+          type="button"
+          aria-pressed="true"
+          title="Haptics"
+          aria-label="Haptics"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="8" y="5" width="8" height="14" rx="2" />
+            <path d="M5 9v6M19 9v6" />
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -1352,6 +1468,373 @@
         st = (p) => S[kk(p)] || 0;
       const isDone = (p) => st(p) >= 2;
 
+      /* ---------- audio & haptic engine ---------- */
+      let AC = null,
+        MASTER = null;
+      let soundOn = true,
+        hapticOn = true;
+      const FXKEY = "pushboard-fx-v1";
+      try {
+        const j = localStorage.getItem(FXKEY);
+        if (j) {
+          const o = JSON.parse(j) || {};
+          if (o.sound === false) soundOn = false;
+          if (o.haptic === false) hapticOn = false;
+        }
+      } catch (e) {}
+      const saveFX = () => {
+        try {
+          localStorage.setItem(
+            FXKEY,
+            JSON.stringify({ sound: soundOn, haptic: hapticOn }),
+          );
+        } catch (e) {}
+      };
+      let hapticSwitch = null;
+      try {
+        hapticSwitch = document.getElementById("iosHaptic");
+      } catch (e) {}
+
+      function audioCtx() {
+        if (AC) return AC;
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        try {
+          AC = new C();
+          MASTER = AC.createGain();
+          MASTER.gain.value = 0.6;
+          MASTER.connect(AC.destination);
+        } catch (e) {
+          AC = null;
+        }
+        return AC;
+      }
+      function resumeAudio() {
+        if (AC && AC.state === "suspended") {
+          AC.resume().catch(() => {});
+        }
+      }
+      window.addEventListener(
+        "pointerdown",
+        () => {
+          audioCtx();
+          resumeAudio();
+        },
+        { once: true, passive: true },
+      );
+
+      function tone(o) {
+        const ctx = audioCtx();
+        if (!ctx || !soundOn) return;
+        resumeAudio();
+        const t0 = ctx.currentTime + (o.delay || 0);
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = o.type || "sine";
+        const f = o.freq || 440;
+        osc.frequency.setValueAtTime(f, t0);
+        if (o.detune) osc.detune.setValueAtTime(o.detune, t0);
+        if (o.glideTo)
+          osc.frequency.exponentialRampToValueAtTime(
+            Math.max(20, o.glideTo),
+            t0 + (o.dur || 0.1),
+          );
+        const gain = Math.max(0.0002, o.gain || 0.08);
+        const dur = o.dur || 0.12;
+        const attack = Math.min(o.attack || 0.004, dur * 0.5);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(gain, t0 + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(MASTER);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.03);
+      }
+      function noiseBurst(o) {
+        const ctx = audioCtx();
+        if (!ctx || !soundOn) return;
+        resumeAudio();
+        const dur = o.dur || 0.08;
+        const t0 = ctx.currentTime + (o.delay || 0);
+        const n = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++)
+          d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = o.hp || 800;
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = o.lp || 7000;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(o.gain || 0.05, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(g);
+        g.connect(MASTER);
+        src.start(t0);
+      }
+      function sfx(kind) {
+        if (!soundOn) return;
+        switch (kind) {
+          case "tap":
+            tone({
+              freq: 880,
+              type: "triangle",
+              dur: 0.055,
+              gain: 0.09,
+              glideTo: 1180,
+            });
+            break;
+          case "pick":
+            tone({
+              freq: 660,
+              type: "triangle",
+              dur: 0.08,
+              gain: 0.1,
+              glideTo: 1100,
+            });
+            break;
+          case "cancel":
+            tone({
+              freq: 420,
+              type: "triangle",
+              dur: 0.12,
+              gain: 0.08,
+              glideTo: 220,
+            });
+            break;
+          case "select":
+            tone({ freq: 523.25, type: "sine", dur: 0.12, gain: 0.09 });
+            tone({
+              freq: 659.25,
+              type: "sine",
+              dur: 0.16,
+              gain: 0.08,
+              delay: 0.06,
+            });
+            tone({
+              freq: 783.99,
+              type: "triangle",
+              dur: 0.14,
+              gain: 0.05,
+              delay: 0.12,
+            });
+            break;
+          case "tried":
+            tone({ freq: 440, type: "sine", dur: 0.08, gain: 0.07 });
+            break;
+          case "done":
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+              tone({
+                freq: f,
+                type: "sine",
+                dur: 0.16,
+                gain: 0.09 - i * 0.012,
+                delay: i * 0.055,
+              }),
+            );
+            tone({
+              freq: 1568,
+              type: "triangle",
+              dur: 0.22,
+              gain: 0.04,
+              delay: 0.18,
+            });
+            break;
+          case "mastered":
+            [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+              tone({
+                freq: f,
+                type: "triangle",
+                dur: 0.22,
+                gain: 0.1 - i * 0.01,
+                delay: i * 0.06,
+              });
+              tone({
+                freq: f * 2,
+                type: "sine",
+                dur: 0.12,
+                gain: 0.04,
+                delay: i * 0.06,
+              });
+            });
+            noiseBurst({
+              dur: 0.18,
+              gain: 0.03,
+              hp: 2000,
+              lp: 9000,
+              delay: 0.05,
+            });
+            break;
+          case "notdone":
+            tone({
+              freq: 600,
+              type: "sine",
+              dur: 0.1,
+              gain: 0.06,
+              glideTo: 380,
+            });
+            break;
+          case "clear":
+            tone({ freq: 520, type: "sine", dur: 0.07, gain: 0.06 });
+            tone({
+              freq: 360,
+              type: "triangle",
+              dur: 0.09,
+              gain: 0.05,
+              delay: 0.05,
+            });
+            break;
+          case "reset":
+            tone({
+              freq: 700,
+              type: "sawtooth",
+              dur: 0.35,
+              gain: 0.07,
+              glideTo: 120,
+            });
+            break;
+          case "addset":
+            tone({
+              freq: 420,
+              type: "sine",
+              dur: 0.07,
+              gain: 0.1,
+              glideTo: 900,
+            });
+            tone({
+              freq: 900,
+              type: "triangle",
+              dur: 0.06,
+              gain: 0.06,
+              delay: 0.05,
+            });
+            break;
+          case "rmset":
+            tone({
+              freq: 700,
+              type: "sine",
+              dur: 0.08,
+              gain: 0.08,
+              glideTo: 320,
+            });
+            break;
+          case "goal":
+            tone({
+              freq: 330,
+              type: "sawtooth",
+              dur: 0.28,
+              gain: 0.05,
+              attack: 0.01,
+              glideTo: 660,
+            });
+            tone({
+              freq: 660,
+              type: "sine",
+              dur: 0.18,
+              gain: 0.08,
+              attack: 0.01,
+              delay: 0.18,
+            });
+            break;
+          case "finish":
+            [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+              tone({
+                freq: f,
+                type: "triangle",
+                dur: 0.2,
+                gain: 0.1 - i * 0.012,
+                delay: i * 0.07,
+              }),
+            );
+            noiseBurst({
+              dur: 0.2,
+              gain: 0.035,
+              hp: 2500,
+              lp: 10000,
+              delay: 0.05,
+            });
+            break;
+          case "theme":
+            tone({ freq: 880, type: "sine", dur: 0.14, gain: 0.07 });
+            tone({
+              freq: 1320,
+              type: "sine",
+              dur: 0.2,
+              gain: 0.05,
+              delay: 0.05,
+            });
+            break;
+          case "toggle":
+            tone({ freq: 1200, type: "triangle", dur: 0.04, gain: 0.05 });
+            break;
+          case "error":
+            tone({ freq: 180, type: "square", dur: 0.09, gain: 0.05 });
+            break;
+          case "next":
+            tone({ freq: 740, type: "sine", dur: 0.08, gain: 0.08 });
+            tone({
+              freq: 988,
+              type: "sine",
+              dur: 0.1,
+              gain: 0.06,
+              delay: 0.06,
+            });
+            break;
+          case "on":
+            tone({ freq: 1000, type: "triangle", dur: 0.05, gain: 0.06 });
+            break;
+          case "off":
+            tone({ freq: 500, type: "triangle", dur: 0.06, gain: 0.05 });
+            break;
+        }
+      }
+      function haptic(kind) {
+        if (!hapticOn) return;
+        const patterns = {
+          tap: [8],
+          pick: [10],
+          cancel: [10],
+          select: [12],
+          tried: [8],
+          done: [15, 30, 20],
+          mastered: [18, 25, 18, 25, 40],
+          notdone: [10],
+          clear: [8],
+          reset: [20, 30, 20, 30, 40],
+          addset: [8],
+          rmset: [6],
+          goal: [15],
+          finish: [25, 20, 25, 20, 45],
+          theme: [10],
+          toggle: [5],
+          error: [20],
+          next: [10],
+          on: [8],
+          off: [8],
+        };
+        const p = patterns[kind] || [8];
+        if (navigator.vibrate) {
+          try {
+            navigator.vibrate(p);
+          } catch (e) {}
+        }
+        if (hapticSwitch) {
+          try {
+            hapticSwitch.click();
+          } catch (e) {}
+        }
+      }
+      function fx(kind) {
+        sfx(kind);
+        haptic(kind);
+      }
+
       /* ---------- 5 dark premium textured board themes ---------- */
       const THEMES = {
         plastic: {
@@ -1570,6 +2053,7 @@
       let pulseSel = false;
       let pulseFirst = false;
       let themeChanged = false;
+      let lastCoreSig = "";
 
       /* ---------- reps & sets state ---------- */
       const RKEY = "pushboard-reps-v1";
@@ -1843,7 +2327,10 @@
       }
       function addSet(k, reps) {
         reps = Math.round(Number(reps));
-        if (!(reps > 0)) return false;
+        if (!(reps > 0)) {
+          fx("error");
+          return false;
+        }
         const had = Object.keys(R.entries).some(
           (x) => Array.isArray(R.entries[x].sets) && R.entries[x].sets.length,
         );
@@ -1853,6 +2340,7 @@
         newSetInfo = { k, idx: e.sets.length - 1 };
         const auto = syncAutoDone(k);
         saveR();
+        fx(auto ? "done" : "addset");
         return auto;
       }
       function scopeList() {
@@ -1867,6 +2355,7 @@
         const list = scopeList();
         if (!list.length) {
           $("goalInfo").textContent = "No positions in scope.";
+          fx("error");
           return;
         }
         const uni = Math.max(1, Math.round(Number(R.uniform) || 0));
@@ -1909,7 +2398,8 @@
         if (auto)
           txt += `. ${auto} target${auto === 1 ? "" : "s"} already met — marked Done`;
         $("goalInfo").textContent = txt + ".";
-        render();
+        fx("goal");
+        requestRender();
       }
       function clearAllReps() {
         Object.keys(R.entries).forEach((k) => {
@@ -1918,7 +2408,8 @@
         });
         saveR();
         $("goalInfo").textContent = "All logged sets cleared. Targets kept.";
-        render();
+        fx("clear");
+        requestRender();
       }
 
       function sessSummary() {
@@ -2050,6 +2541,7 @@
         if (!items.length) {
           $("goalInfo").textContent =
             "Nothing to save yet — set a goal or log a set.";
+          fx("error");
           return;
         }
         const rec = {
@@ -2071,7 +2563,8 @@
         saveR();
         $("goalInfo").textContent =
           "Session saved to history. New session started.";
-        render();
+        fx("finish");
+        requestRender();
       }
 
       function renderHist() {
@@ -2135,7 +2628,16 @@
         else delete S[kk(sel)];
         save();
         animPairKey = kk(sel);
-        render();
+        fx(
+          v === 1
+            ? "tried"
+            : v === 2
+              ? "done"
+              : v === 3
+                ? "mastered"
+                : "notdone",
+        );
+        requestRender();
       }
       function goNextNotDone() {
         const p = P.find((p) => st(p) < 2);
@@ -2144,7 +2646,8 @@
         $("msg").textContent = p
           ? "Next not-done position selected."
           : "Every position is done or mastered.";
-        render();
+        fx("next");
+        requestRender();
       }
       function resetAllProgress() {
         S = {};
@@ -2152,7 +2655,8 @@
         first = null;
         save();
         $("msg").textContent = "All progress erased.";
-        render();
+        fx("reset");
+        requestRender();
       }
 
       function render() {
@@ -2166,13 +2670,30 @@
         pulseFirst = first !== null && first !== lastFirstVal;
         lastFirstVal = first;
         renderThemeBar();
-        $("board").innerHTML = board({
-          clickedHole,
-          animPairKey,
-          pulseSel,
-          pulseFirst,
-          themeChanged,
-        });
+        const coreSig = [boardTheme, selSig, first || ""]
+          .concat(
+            Object.keys(S)
+              .sort()
+              .map((k) => k + ":" + S[k]),
+          )
+          .join("|");
+        const hasEph = !!(
+          clickedHole ||
+          animPairKey ||
+          pulseSel ||
+          pulseFirst ||
+          themeChanged
+        );
+        if (hasEph || coreSig !== lastCoreSig) {
+          lastCoreSig = coreSig;
+          $("board").innerHTML = board({
+            clickedHole,
+            animPairKey,
+            pulseSel,
+            pulseFirst,
+            themeChanged,
+          });
+        }
         clickedHole = null;
         animPairKey = null;
         const cv = cover(),
@@ -2216,6 +2737,16 @@
         newSetInfo = null;
         renderHist();
         applySections();
+      }
+
+      let renderQueued = false;
+      function requestRender() {
+        if (renderQueued) return;
+        renderQueued = true;
+        requestAnimationFrame(() => {
+          renderQueued = false;
+          render();
+        });
       }
 
       /* ---------- section visibility with left checkboxes ---------- */
@@ -2268,15 +2799,53 @@
         else hiddenSecs.add(cb.dataset.sec);
         saveUI();
         applySections();
+        fx("toggle");
       });
       $("secAllSmall").addEventListener("click", () => {
         hiddenSecs.clear();
         saveUI();
         applySections();
         renderSecChecks();
+        fx("toggle");
       });
       renderSecChecks();
       applySections();
+
+      /* ---------- FX toggles ---------- */
+      function updateFxUI() {
+        const sb = $("fxSound"),
+          hb = $("fxHaptic");
+        if (sb) {
+          sb.classList.toggle("on", soundOn);
+          sb.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        }
+        if (hb) {
+          hb.classList.toggle("on", hapticOn);
+          hb.setAttribute("aria-pressed", hapticOn ? "true" : "false");
+        }
+      }
+      $("fxSound").addEventListener("click", () => {
+        if (soundOn) {
+          sfx("off");
+        }
+        soundOn = !soundOn;
+        saveFX();
+        updateFxUI();
+        if (soundOn) {
+          audioCtx();
+          resumeAudio();
+          sfx("on");
+        }
+        haptic("toggle");
+      });
+      $("fxHaptic").addEventListener("click", () => {
+        hapticOn = !hapticOn;
+        saveFX();
+        updateFxUI();
+        if (hapticOn) haptic("toggle");
+        sfx("toggle");
+      });
+      updateFxUI();
 
       /* ---------- events ---------- */
       $("themeBar").addEventListener("click", (e) => {
@@ -2286,7 +2855,8 @@
         if (!id || !THEMES[id]) return;
         boardTheme = id;
         saveTheme();
-        render();
+        fx("theme");
+        requestRender();
       });
 
       $("board").addEventListener("click", (e) => {
@@ -2306,27 +2876,33 @@
 
       function pick(n) {
         clickedHole = n;
+        let kind = "tap";
         if (!first) {
           first = n;
           sel = null;
           announceFirst(n);
+          kind = "pick";
         } else if (first === n) {
           first = null;
           $("msg").textContent = "Cancelled.";
+          kind = "cancel";
         } else {
           const p = find(first, n);
           if (p) {
             sel = p;
             $("msg").textContent = `Positions ${p.a} and ${p.b} selected.`;
             first = null;
+            kind = "select";
           } else {
             $("msg").textContent =
               `Holes ${first} and ${n} are ${dist(first, n).toFixed(0)} apart. The handle needs about ${REF.toFixed(0)}. Hole ${n} is now your first pick.`;
             first = n;
             announceFirst(n);
+            kind = "tap";
           }
         }
-        render();
+        fx(kind);
+        requestRender();
       }
 
       $("list").addEventListener("click", (e) => {
@@ -2334,7 +2910,8 @@
         if (!b) return;
         sel = P.find((p) => kk(p) === b.dataset.k);
         first = null;
-        render();
+        fx("select");
+        requestRender();
       });
       $("stageBtns").addEventListener("click", (e) => {
         const b = e.target.closest("button");
@@ -2359,6 +2936,7 @@
         }
         btn.dataset.lbl = btn.textContent;
         btn.textContent = label;
+        fx("toggle");
         tapArmed[btn.id] = setTimeout(() => {
           delete tapArmed[btn.id];
           btn.textContent = btn.dataset.lbl;
@@ -2384,7 +2962,8 @@
           sel = null;
           first = null;
           $("msg").textContent = "Selection cleared.";
-          return render();
+          fx("clear");
+          return requestRender();
         }
         if (a === "next") return goNextNotDone();
         if (a === "reset")
@@ -2395,7 +2974,7 @@
       $("mode").onchange = (e) => {
         R.mode = e.target.value;
         saveR();
-        render();
+        requestRender();
       };
       $("uni").oninput = (e) => {
         const n = Math.round(Number(e.target.value));
@@ -2421,7 +3000,7 @@
       $("scope").onchange = (e) => {
         R.scope = e.target.value;
         saveR();
-        render();
+        requestRender();
       };
       $("autoDone").onchange = (e) => {
         R.autoDone = e.target.checked;
@@ -2435,7 +3014,8 @@
             $("goalInfo").textContent =
               `${n} target${n === 1 ? "" : "s"} already met — marked Done.`;
         }
-        render();
+        fx("toggle");
+        requestRender();
       };
       $("applyGoal").onclick = (e) => {
         const b = e.currentTarget;
@@ -2454,21 +3034,23 @@
         const add = e.target.closest(".addset");
         if (add) {
           addSet(add.dataset.k, nextOf(add.dataset.k));
-          render();
+          requestRender();
           return;
         }
         const pickBtn = e.target.closest(".spick");
         if (pickBtn) {
           sel = findK(pickBtn.dataset.k) || null;
           first = null;
-          render();
+          fx("select");
+          requestRender();
           return;
         }
         const row = e.target.closest(".srow");
         if (row) {
           sel = findK(row.dataset.k) || null;
           first = null;
-          render();
+          fx("select");
+          requestRender();
         }
       });
 
@@ -2478,7 +3060,7 @@
         if (e.target.closest("#repAdd")) {
           const inp = $("repNext");
           addSet(k, inp ? inp.value : nextOf(k));
-          render();
+          requestRender();
           return;
         }
         const clr = e.target.closest("#repClear");
@@ -2487,7 +3069,8 @@
             const e2 = R.entries[k];
             if (e2) e2.sets = [];
             saveR();
-            render();
+            fx("clear");
+            requestRender();
           });
           return;
         }
@@ -2498,7 +3081,8 @@
           if (e2 && Array.isArray(e2.sets)) {
             e2.sets.splice(i, 1);
             saveR();
-            render();
+            fx("rmset");
+            requestRender();
           }
         }
       });
@@ -2528,7 +3112,7 @@
           }
           syncAutoDone(k);
           saveR();
-          setTimeout(render, 0);
+          setTimeout(requestRender, 0);
         }
       });
 
@@ -2539,11 +3123,13 @@
         if (b.dataset.armed === "1") {
           HST = HST.filter((r) => String(r.id) !== String(id));
           saveR();
-          render();
+          fx("clear");
+          requestRender();
           return;
         }
         b.dataset.armed = "1";
         b.textContent = "Tap again to remove";
+        fx("toggle");
         setTimeout(() => {
           if (document.body.contains(b)) {
             b.dataset.armed = "";
