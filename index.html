@@ -9,7 +9,7 @@
     <title>Push-up board tracker</title>
     <meta
       name="claude:search"
-      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions with sound and haptics, a foldable 3D board, mobile fit, and lets you show or hide UI sections with checkboxes."
+      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions with sound and haptics, drag-to-select handles, ghost handle animation, body-part filtering, streaks, a foldable 3D board, mobile fit, and lets you show or hide UI sections with checkboxes."
     />
     <style>
       :root {
@@ -154,6 +154,12 @@
         min-width: 0;
       }
 
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
       h1 {
         font-size: clamp(1.75rem, 4vw, 2.25rem);
         font-weight: 750;
@@ -161,6 +167,32 @@
         line-height: 1.1;
         margin: 0;
       }
+      .streak-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        box-shadow: var(--shadow-sm);
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--ink-2);
+        white-space: nowrap;
+      }
+      .streak-pill:empty {
+        display: none;
+      }
+      .streak-pill b {
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .streak-pill .fire {
+        font-size: 0.95rem;
+        line-height: 1;
+      }
+
       h2 {
         font-size: 1.05rem;
         font-weight: 650;
@@ -418,6 +450,24 @@
         border-radius: var(--radius-sm);
         background: linear-gradient(180deg, var(--surface), var(--surface-2));
       }
+      .part[data-part] {
+        cursor: pointer;
+        transition:
+          border-color 0.16s ease,
+          box-shadow 0.16s ease,
+          opacity 0.16s ease;
+      }
+      .part[data-part]:hover {
+        box-shadow: var(--shadow-sm);
+      }
+      .part.active {
+        border-color: var(--ink);
+        box-shadow: 0 0 0 2px var(--ink);
+      }
+      .part:focus-visible {
+        outline: 2px solid #3b82f6;
+        outline-offset: 2px;
+      }
       .part b {
         display: flex;
         justify-content: space-between;
@@ -468,6 +518,7 @@
       }
       .hole {
         cursor: pointer;
+        touch-action: none;
         transform-box: fill-box;
         transform-origin: center;
         transition:
@@ -484,6 +535,33 @@
       }
       .hole:focus-visible {
         transform: scale(1.06);
+      }
+      svg.dragging {
+        cursor: grabbing;
+      }
+      #dragLayer {
+        pointer-events: none;
+      }
+
+      @keyframes ghostSlide {
+        0% {
+          opacity: 0;
+          transform: translate(var(--dx, 0px), var(--dy, 0px));
+        }
+        14% {
+          opacity: 0.95;
+        }
+        72% {
+          opacity: 0.8;
+        }
+        100% {
+          opacity: 0;
+          transform: translate(0, 0);
+        }
+      }
+      .ghost-handle {
+        animation: ghostSlide 0.62s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        pointer-events: none;
       }
 
       .theme-bar {
@@ -528,6 +606,36 @@
         font-size: 0.82rem;
         color: var(--mut);
         margin-left: 2px;
+      }
+
+      .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .filter-bar:empty {
+        display: none;
+      }
+      .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        background: var(--ink);
+        color: var(--bg);
+        border: 1px solid var(--ink);
+        box-shadow: none;
+      }
+      .filter-chip:hover {
+        filter: brightness(1.1);
+      }
+      .filter-chip .x {
+        opacity: 0.7;
+        font-size: 0.75rem;
       }
 
       .legend {
@@ -640,6 +748,9 @@
       }
       .chip.done s {
         filter: saturate(0.75);
+      }
+      .chip.filtered {
+        opacity: 0.32;
       }
       .chip s {
         width: 26px;
@@ -1179,8 +1290,9 @@
     />
 
     <header class="topbar">
-      <div>
+      <div class="title-row">
         <h1>Push-up board tracker</h1>
+        <div id="streakPill" class="streak-pill" aria-live="polite"></div>
       </div>
       <div class="fx-toggles" role="group" aria-label="Sound and haptics">
         <button
@@ -1249,6 +1361,7 @@
               role="group"
               aria-label="Board theme"
             ></div>
+            <div class="filter-bar" id="filterBar"></div>
             <div class="wrap"><div id="board"></div></div>
             <div class="legend" id="legend"></div>
             <div
@@ -1448,6 +1561,13 @@
       const H = PART.map((p, i) => ({ n: i + 1, p }));
       const hx = (h, s) => SEC[s][h.n - 1][0],
         hy = (h, s) => SEC[s][h.n - 1][1];
+      function holePos(h, s) {
+        const x = SEC[s][h.n - 1][0],
+          y = SEC[s][h.n - 1][1];
+        if (!narrowLayout) return [x, y];
+        if (s === 0) return [x + 10, y + 10];
+        return [x - 686, y + 453];
+      }
       const dist = (a, b) =>
         SEC.reduce(
           (t, q) =>
@@ -1463,6 +1583,8 @@
         P = [],
         sel = null,
         first = null;
+      let partFilter = null;
+      let narrowLayout = false;
       try {
         const j = localStorage.getItem(KEY);
         if (j) S = JSON.parse(j) || {};
@@ -2062,6 +2184,12 @@
       let themeChanged = false;
       let lastCoreSig = "";
 
+      /* drag state */
+      let drag = null,
+        dragMoveH = null,
+        dragUpH = null,
+        suppressClickUntil = 0;
+
       /* ---------- reps & sets state ---------- */
       const RKEY = "pushboard-reps-v1";
       const todayISO = () => {
@@ -2149,6 +2277,103 @@
             });
       };
 
+      /* ---------- streaks ---------- */
+      const SKKEY = "pushboard-streak-v1";
+      let ACTIVE = new Set();
+      let activeMerged = false;
+      try {
+        const j = localStorage.getItem(SKKEY);
+        if (j) {
+          const a = JSON.parse(j);
+          if (Array.isArray(a))
+            a.forEach((d) => {
+              if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+                ACTIVE.add(d);
+                activeMerged = true;
+              }
+            });
+        }
+      } catch (e) {}
+      HST.forEach((r) => {
+        if (r && r.date && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date))) {
+          const ds = String(r.date);
+          if (!ACTIVE.has(ds)) {
+            ACTIVE.add(ds);
+            activeMerged = true;
+          }
+        }
+      });
+      const saveStreak = () => {
+        try {
+          localStorage.setItem(SKKEY, JSON.stringify([...ACTIVE].sort()));
+        } catch (e) {}
+      };
+      function markActive(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr))
+          dateStr = todayISO();
+        if (ACTIVE.has(dateStr)) return false;
+        ACTIVE.add(dateStr);
+        saveStreak();
+        return true;
+      }
+      function isoAddDays(iso, n) {
+        const d = new Date(iso + "T00:00:00");
+        d.setDate(d.getDate() + n);
+        return (
+          d.getFullYear() +
+          "-" +
+          String(d.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(d.getDate()).padStart(2, "0")
+        );
+      }
+      function streakInfo() {
+        const today = todayISO();
+        let cur = 0;
+        let d = ACTIVE.has(today) ? today : isoAddDays(today, -1);
+        while (ACTIVE.has(d)) {
+          cur++;
+          d = isoAddDays(d, -1);
+        }
+        const days = [...ACTIVE].sort();
+        let best = 0,
+          run = 0,
+          prev = null;
+        for (const day of days) {
+          if (prev && isoAddDays(prev, 1) === day) run++;
+          else run = 1;
+          if (run > best) best = run;
+          prev = day;
+        }
+        return { cur, best, total: days.length };
+      }
+      try {
+        if (Object.keys(R.entries).some((k) => setsOf(k).length)) {
+          markActive(todayISO());
+        } else if (activeMerged) {
+          saveStreak();
+        }
+      } catch (e) {}
+      function renderStreak() {
+        const el = $("streakPill");
+        if (!el) return;
+        const s = streakInfo();
+        if (s.cur > 0) {
+          el.innerHTML =
+            `<span class="fire" aria-hidden="true">🔥</span><span><b>${s.cur}</b> day streak</span>` +
+            (s.best > s.cur
+              ? `<span style="color:var(--mut)">· best ${s.best}</span>`
+              : "");
+          el.title = `Current streak ${s.cur} day${s.cur === 1 ? "" : "s"} · best ${s.best} · ${s.total} active day${s.total === 1 ? "" : "s"}`;
+        } else if (s.best > 0) {
+          el.innerHTML = `<span style="color:var(--mut)">Best <b>${s.best}</b> day${s.best === 1 ? "" : "s"}</span>`;
+          el.title = `No active streak · best ${s.best} · ${s.total} active day${s.total === 1 ? "" : "s"}`;
+        } else {
+          el.innerHTML = "";
+          el.title = "";
+        }
+      }
+
       function pairs() {
         P = [];
         for (let a = 1; a <= 10; a++)
@@ -2211,12 +2436,19 @@
         const flashHoles = new Set();
         if (flags.clickedHole) flashHoles.add(flags.clickedHole);
         animHoles.forEach((n) => flashHoles.add(n));
+        const narrow = !!narrowLayout;
+        const vb = narrow ? "0 0 700 880" : "0 0 1375 407";
+        const brokenCol = th.broken || "rgba(255,255,255,.11)";
+        const pairMatch = (p) =>
+          !partFilter ||
+          H[p.a - 1].p === partFilter ||
+          H[p.b - 1].p === partFilter;
+        const holeMatch = (h) => !partFilter || h.p === partFilter;
         const BX = 12,
           BY = 6,
           BW = 1351,
           BH = 374;
-        const brokenCol = th.broken || "rgba(255,255,255,.11)";
-        let s = `<svg${flags.themeChanged ? ' class="board-fade"' : ""} viewBox="0 0 ${VW} ${VH}" role="group" aria-label="Push-up board, left and right sections">
+        let s = `<svg${flags.themeChanged ? ' class="board-fade"' : ""} viewBox="${vb}" role="group" aria-label="Push-up board, left and right sections">
   <defs>
     ${th.defs}
     <radialGradient id="holeDrop" cx="50%" cy="50%" r="50%">
@@ -2247,26 +2479,53 @@
       <stop offset="65%" stop-color="#fff" stop-opacity=".08"/>
       <stop offset="100%" stop-color="#000" stop-opacity=".55"/>
     </linearGradient>
-  </defs>
-  <rect x="${BX + 5}" y="${BY + 12}" width="${BW - 10}" height="${BH}" rx="36" fill="${th.edge || "#000"}" opacity=".55"/>
-  <rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#bgGrad)" stroke="${th.stroke}" stroke-width="1.5"/>
-  ${th.hasPat !== false ? `<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#texPat)"/>` : ""}
-  ${th.gloss ? `<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#glossGrad)"/>` : ""}
-  <rect x="${BX + 3}" y="${BY + 3}" width="${BW - 6}" height="${BH - 6}" rx="31" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.4"/>
-  <rect x="681" y="${BY + 10}" width="14" height="${BH - 20}" rx="7" fill="url(#foldGrad)"/>
-  <circle cx="688" cy="${BY + 58}" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
-  <circle cx="688" cy="${BY + BH - 58}" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`;
-        const L = (A, B, s2) => [hx(A, s2), hy(A, s2), hx(B, s2), hy(B, s2)];
+    <linearGradient id="foldGradH" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000" stop-opacity=".55"/>
+      <stop offset="35%" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="50%" stop-color="#fff" stop-opacity=".20"/>
+      <stop offset="65%" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="100%" stop-color="#000" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>`;
+        if (!narrow) {
+          s += `<rect x="${BX + 5}" y="${BY + 12}" width="${BW - 10}" height="${BH}" rx="36" fill="${th.edge || "#000"}" opacity=".55"/>
+    <rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#bgGrad)" stroke="${th.stroke}" stroke-width="1.5"/>
+    ${th.hasPat !== false ? `<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#texPat)"/>` : ""}
+    ${th.gloss ? `<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#glossGrad)"/>` : ""}
+    <rect x="${BX + 3}" y="${BY + 3}" width="${BW - 6}" height="${BH - 6}" rx="31" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.4"/>
+    <rect x="681" y="${BY + 10}" width="14" height="${BH - 20}" rx="7" fill="url(#foldGrad)"/>
+    <circle cx="688" cy="${BY + 58}" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+    <circle cx="688" cy="${BY + BH - 58}" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`;
+        } else {
+          const sec = (x, y, w, h) => `
+      <rect x="${x + 4}" y="${y + 8}" width="${w - 8}" height="${h}" rx="34" fill="${th.edge || "#000"}" opacity=".55"/>
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="34" fill="url(#bgGrad)" stroke="${th.stroke}" stroke-width="1.5"/>
+      ${th.hasPat !== false ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="34" fill="url(#texPat)"/>` : ""}
+      ${th.gloss ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="34" fill="url(#glossGrad)"/>` : ""}
+      <rect x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 6}" rx="31" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.4"/>`;
+          s += sec(10, 10, 680, 407);
+          s += sec(10, 453, 680, 407);
+          s += `<rect x="60" y="432" width="580" height="14" rx="7" fill="url(#foldGradH)"/>
+    <circle cx="84" cy="439" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+    <circle cx="616" cy="439" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`;
+        }
+        const L = (A, B, s2) => {
+          const a = holePos(A, s2),
+            b = holePos(B, s2);
+          return [a[0], a[1], b[0], b[1]];
+        };
         // faint broken lines for every fitting combination
         P.forEach((p) => {
+          const m = pairMatch(p);
           for (let s2 = 0; s2 < 2; s2++) {
             const [x1, y1, x2, y2] = L(H[p.a - 1], H[p.b - 1], s2);
-            s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${brokenCol}" stroke-width="2" stroke-dasharray="3 10" stroke-linecap="round"/>`;
+            s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${brokenCol}" stroke-width="2" stroke-dasharray="3 10" stroke-linecap="round" opacity="${m ? 1 : 0.16}"/>`;
           }
         });
         P.forEach((p) => {
           const v = st(p);
           if (!v) return;
+          const m = pairMatch(p);
           const A = H[p.a - 1],
             B = H[p.b - 1];
           const anim = animPair && kk(p) === animPair;
@@ -2275,12 +2534,13 @@
               mx = (x1 + x2) / 2,
               my = (y1 + y2) / 2;
             if (v === 3) {
-              s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${th.masterGlow}" stroke-width="34" stroke-linecap="round" opacity=".24"${anim ? ' class="line-anim" style="--sw:34"' : ""}/>`;
-              s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${th.master}" stroke-width="20" stroke-linecap="round"${anim ? ' class="line-anim" style="--sw:20"' : ""}/>`;
+              s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${th.masterGlow}" stroke-width="34" stroke-linecap="round" opacity="${m ? 0.24 : 0.03}"${anim ? ' class="line-anim" style="--sw:34"' : ""}/>`;
+              s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${th.master}" stroke-width="20" stroke-linecap="round" opacity="${m ? 1 : 0.1}"${anim ? ' class="line-anim" style="--sw:20"' : ""}/>`;
             }
             const da = v === 1 ? ' stroke-dasharray="4 14"' : "";
             const ca = anim ? ' class="line-anim" style="--sw:10"' : "";
-            s += `<line x1="${x1}" y1="${y1}" x2="${mx}" y2="${my}" stroke="${COL[A.p]}" stroke-width="10" stroke-linecap="round"${da}${ca}/><line x1="${mx}" y1="${my}" x2="${x2}" y2="${y2}" stroke="${COL[B.p]}" stroke-width="10" stroke-linecap="round"${da}${ca}/>`;
+            const op = m ? 1 : 0.1;
+            s += `<line x1="${x1}" y1="${y1}" x2="${mx}" y2="${my}" stroke="${COL[A.p]}" stroke-width="10" stroke-linecap="round"${da}${ca} opacity="${op}"/><line x1="${mx}" y1="${my}" x2="${x2}" y2="${y2}" stroke="${COL[B.p]}" stroke-width="10" stroke-linecap="round"${da}${ca} opacity="${op}"/>`;
           }
         });
         part.forEach((p) => {
@@ -2291,17 +2551,19 @@
         });
         for (let s2 = 0; s2 < 2; s2++)
           H.forEach((h) => {
-            const x = hx(h, s2),
-              y = hy(h, s2),
-              c = COL[h.p],
+            const [x, y] = holePos(h, s2);
+            const c = COL[h.p],
               on = cv[h.n];
             const isSel = sel && (sel.a === h.n || sel.b === h.n),
               isF = first === h.n,
               ok = pn.has(h.n),
               dim = first && !isF && !ok;
+            let op = dim ? 0.28 : 1;
+            if (partFilter && !holeMatch(h)) op = Math.min(op, 0.35);
+            if (isSel || isF) op = 1;
             const selPulse = flags.pulseSel ? " ring-pulse" : "";
             const candPulse = flags.pulseFirst ? " ring-pulse" : "";
-            s += `<g class="hole" tabindex="0" role="button" data-n="${h.n}" opacity="${dim ? 0.28 : 1}" aria-label="Hole ${h.n}, ${NAME[h.p]}${on ? ", covered" : ""}${ok ? ", available partner with the picked hole" : ""}">
+            s += `<g class="hole" tabindex="0" role="button" data-n="${h.n}" data-s="${s2}" data-cx="${x}" data-cy="${y}" opacity="${op}" aria-label="Hole ${h.n}, ${NAME[h.p]}${on ? ", covered" : ""}${ok ? ", available partner with the picked hole" : ""}">
     ${ok || isF ? `<circle cx="${x}" cy="${y}" r="46" fill="#fff" opacity=".16"/>` : ""}
     <circle cx="${x}" cy="${y + 4}" r="40" fill="url(#holeDrop)"/>
     <circle cx="${x}" cy="${y}" r="34" fill="url(#collarGrad)" stroke="rgba(0,0,0,.65)" stroke-width="1.5"/>
@@ -2319,6 +2581,21 @@
               s += `<circle class="flash-ring" cx="${x}" cy="${y}" r="34" fill="none" stroke="#fff" stroke-width="3" pointer-events="none"/>`;
             }
           });
+        if (flags.pulseSel && sel) {
+          for (let s2 = 0; s2 < 2; s2++) {
+            const [x1, y1, x2, y2] = L(H[sel.a - 1], H[sel.b - 1], s2);
+            const mx = (x1 + x2) / 2,
+              my = (y1 + y2) / 2;
+            const dx = x1 - mx,
+              dy = y1 - my;
+            s += `<g class="ghost-handle" style="--dx:${dx}px;--dy:${dy}px">
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".40"/>
+      <circle cx="${x1}" cy="${y1}" r="17" fill="rgba(255,255,255,.26)" stroke="rgba(255,255,255,.75)" stroke-width="1.5"/>
+      <circle cx="${x2}" cy="${y2}" r="17" fill="rgba(255,255,255,.26)" stroke="rgba(255,255,255,.75)" stroke-width="1.5"/>
+      </g>`;
+          }
+        }
+        s += `<g id="dragLayer" pointer-events="none"></g>`;
         return s + "</svg>";
       }
 
@@ -2331,6 +2608,14 @@
                 `<button type="button" class="theme-swatch${id === boardTheme ? " on" : ""}" data-theme="${id}" title="${t.name}" aria-label="${t.name} board theme" aria-pressed="${id === boardTheme}"><span style="background:${t.swatch}"></span></button>`,
             )
             .join("") + `<span class="theme-name">${th.name}</span>`;
+      }
+
+      function renderFilterBar() {
+        const el = $("filterBar");
+        if (!el) return;
+        el.innerHTML = partFilter
+          ? `<button type="button" class="filter-chip" id="filterClear">Filter: ${NAME[partFilter]} <span class="x" aria-hidden="true">✕</span></button>`
+          : "";
       }
 
       /* ---------- reps helpers ---------- */
@@ -2360,6 +2645,7 @@
         newSetInfo = { k, idx: e.sets.length - 1 };
         const auto = syncAutoDone(k);
         saveR();
+        markActive(todayISO());
         fx(auto ? "done" : "addset");
         return auto;
       }
@@ -2581,6 +2867,8 @@
         R.entries = {};
         R.date = todayISO();
         saveR();
+        markActive(rec.date);
+        markActive(todayISO());
         $("goalInfo").textContent =
           "Session saved to history. New session started.";
         fx("finish");
@@ -2648,6 +2936,7 @@
         else delete S[kk(sel)];
         save();
         animPairKey = kk(sel);
+        if (v >= 2) markActive(todayISO());
         fx(
           v === 1
             ? "tried"
@@ -2690,7 +2979,14 @@
         pulseFirst = first !== null && first !== lastFirstVal;
         lastFirstVal = first;
         renderThemeBar();
-        const coreSig = [boardTheme, selSig, first || ""]
+        renderFilterBar();
+        const coreSig = [
+          boardTheme,
+          selSig,
+          first || "",
+          partFilter || "",
+          String(narrowLayout),
+        ]
           .concat(
             Object.keys(S)
               .sort()
@@ -2723,7 +3019,8 @@
             .map((c) => {
               const hs = H.filter((h) => h.p === c),
                 d = hs.filter((h) => cv[h.n]).length;
-              return `<div class="part"><b><span><span class="dot" style="background:${COL[c]}"></span> ${NAME[c]}</span><span>${d}/${hs.length}</span></b><div class="bar"><i style="width:${(d / hs.length) * 100}%;background:${COL[c]}"></i></div></div>`;
+              const act = partFilter === c ? " active" : "";
+              return `<div class="part${act}" data-part="${c}" role="button" tabindex="0" aria-pressed="${partFilter === c}" aria-label="${NAME[c]} — tap to filter board"><b><span><span class="dot" style="background:${COL[c]}"></span> ${NAME[c]}</span><span>${d}/${hs.length}</span></b><div class="bar"><i style="width:${(d / hs.length) * 100}%;background:${COL[c]}"></i></div></div>`;
             })
             .join("") +
           `<div class="part"><b><span>Positions done</span><span>${doneCount}/${P.length}</span></b><div class="bar"><i style="width:${P.length ? (doneCount / P.length) * 100 : 0}%;background:var(--ink)"></i></div></div>`;
@@ -2731,7 +3028,10 @@
           const v = st(p),
             A = COL[H[p.a - 1].p],
             B = COL[H[p.b - 1].p];
-          return `<button class="chip${sel && kk(sel) === kk(p) ? " cur" : ""}${v >= 2 ? " done" : ""}" data-k="${kk(p)}" type="button"><s style="background:linear-gradient(90deg,${A},${B});opacity:${[0.2, 0.5, 0.9, 1][v]}"></s>${p.a} and ${p.b} <small style="color:var(--mut)">${["", "tried", "✓", "★"][v]}</small></button>`;
+          const flt =
+            partFilter &&
+            !(H[p.a - 1].p === partFilter || H[p.b - 1].p === partFilter);
+          return `<button class="chip${sel && kk(sel) === kk(p) ? " cur" : ""}${v >= 2 ? " done" : ""}${flt ? " filtered" : ""}" data-k="${kk(p)}" type="button"><s style="background:linear-gradient(90deg,${A},${B});opacity:${[0.2, 0.5, 0.9, 1][v]}"></s>${p.a} and ${p.b} <small style="color:var(--mut)">${["", "tried", "✓", "★"][v]}</small></button>`;
         }).join("");
         if (sel) {
           const v = st(sel);
@@ -2756,6 +3056,7 @@
         renderRepCtl();
         newSetInfo = null;
         renderHist();
+        renderStreak();
         applySections();
       }
 
@@ -2767,6 +3068,180 @@
           renderQueued = false;
           render();
         });
+      }
+
+      /* ---------- responsive layout ---------- */
+      const mqNarrow = window.matchMedia("(max-width:760px)");
+      narrowLayout = mqNarrow.matches;
+      function onNarrowChange() {
+        if (mqNarrow.matches !== narrowLayout) {
+          narrowLayout = mqNarrow.matches;
+          requestRender();
+        }
+      }
+      if (mqNarrow.addEventListener)
+        mqNarrow.addEventListener("change", onNarrowChange);
+      else if (mqNarrow.addListener) mqNarrow.addListener(onNarrowChange);
+
+      /* ---------- drag to select handle ---------- */
+      function svgPoint(svg, clientX, clientY) {
+        try {
+          const pt = svg.createSVGPoint();
+          pt.x = clientX;
+          pt.y = clientY;
+          const ctm = svg.getScreenCTM();
+          if (!ctm) return null;
+          return pt.matrixTransform(ctm.inverse());
+        } catch (e) {
+          return null;
+        }
+      }
+      function startDragGhost(d) {
+        const layer = d.svg.querySelector("#dragLayer");
+        if (!layer) return;
+        layer.innerHTML = `<line id="dgLine" x1="${d.cx}" y1="${d.cy}" x2="${d.cx}" y2="${d.cy}" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".45"/>
+    <circle id="dgA" cx="${d.cx}" cy="${d.cy}" r="18" fill="rgba(255,255,255,.28)" stroke="rgba(255,255,255,.8)" stroke-width="1.6"/>
+    <circle id="dgB" cx="${d.cx}" cy="${d.cy}" r="18" fill="rgba(255,255,255,.28)" stroke="rgba(255,255,255,.8)" stroke-width="1.6"/>
+    <circle id="dgRing" cx="0" cy="0" r="44" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="7 6" style="display:none"/>`;
+        d.ghost = {
+          line: layer.querySelector("#dgLine"),
+          a: layer.querySelector("#dgA"),
+          b: layer.querySelector("#dgB"),
+          ring: layer.querySelector("#dgRing"),
+        };
+        d.svg.classList.add("dragging");
+      }
+      function updateDragGhost(d, e) {
+        const p = svgPoint(d.svg, e.clientX, e.clientY);
+        if (!p) return;
+        let best = null,
+          bd = 1e9;
+        for (let i = 1; i <= 10; i++) {
+          if (i === d.n) continue;
+          const pos = holePos(H[i - 1], d.s);
+          const dist = Math.hypot(p.x - pos[0], p.y - pos[1]);
+          if (dist < bd) {
+            bd = dist;
+            best = { n: i, x: pos[0], y: pos[1] };
+          }
+        }
+        let cand = null;
+        if (best && bd <= 64) {
+          const pr = find(d.n, best.n);
+          if (pr) cand = best;
+        }
+        d.cand = cand;
+        let gx = p.x,
+          gy = p.y;
+        if (cand) {
+          gx = cand.x;
+          gy = cand.y;
+        }
+        const g = d.ghost;
+        if (!g) return;
+        g.line.setAttribute("x2", gx);
+        g.line.setAttribute("y2", gy);
+        g.b.setAttribute("cx", gx);
+        g.b.setAttribute("cy", gy);
+        if (cand) {
+          g.ring.style.display = "";
+          g.ring.setAttribute("cx", cand.x);
+          g.ring.setAttribute("cy", cand.y);
+        } else {
+          g.ring.style.display = "none";
+        }
+      }
+      function endDragUI(d) {
+        if (d && d.svg) {
+          const layer = d.svg.querySelector("#dragLayer");
+          if (layer) layer.innerHTML = "";
+          d.svg.classList.remove("dragging");
+        }
+      }
+      function onBoardPointerDown(e) {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.isPrimary === false) return;
+        if (drag) return;
+        const holeEl = e.target.closest(".hole");
+        if (!holeEl) return;
+        const svg = $("board").querySelector("svg");
+        if (!svg) return;
+        const n = +holeEl.dataset.n;
+        const s = +holeEl.dataset.s;
+        const cx = +holeEl.dataset.cx,
+          cy = +holeEl.dataset.cy;
+        if (!(n > 0) || !(s === 0 || s === 1)) return;
+        drag = {
+          n,
+          s,
+          cx,
+          cy,
+          sx: e.clientX,
+          sy: e.clientY,
+          dragging: false,
+          cand: null,
+          svg,
+          ptrId: e.pointerId,
+          ghost: null,
+        };
+        try {
+          svg.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        dragMoveH = (ev) => onDragMove(ev);
+        dragUpH = (ev) => onDragEnd(ev);
+        window.addEventListener("pointermove", dragMoveH, { passive: false });
+        window.addEventListener("pointerup", dragUpH);
+        window.addEventListener("pointercancel", dragUpH);
+      }
+      function onDragMove(e) {
+        if (!drag || e.pointerId !== drag.ptrId) return;
+        const distM = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+        if (!drag.dragging) {
+          if (distM < 7) return;
+          drag.dragging = true;
+          startDragGhost(drag);
+        }
+        if (e.cancelable) e.preventDefault();
+        updateDragGhost(drag, e);
+      }
+      function onDragEnd(e) {
+        if (!drag || e.pointerId !== drag.ptrId) return;
+        window.removeEventListener("pointermove", dragMoveH);
+        window.removeEventListener("pointerup", dragUpH);
+        window.removeEventListener("pointercancel", dragUpH);
+        const d = drag;
+        drag = null;
+        try {
+          if (
+            d.svg &&
+            d.svg.hasPointerCapture &&
+            d.svg.hasPointerCapture(d.ptrId)
+          )
+            d.svg.releasePointerCapture(d.ptrId);
+        } catch (_) {}
+        if (e.type === "pointercancel") {
+          endDragUI(d);
+          return;
+        }
+        if (d.dragging) {
+          endDragUI(d);
+          suppressClickUntil = Date.now() + 500;
+          if (d.cand) {
+            const p = find(d.n, d.cand.n);
+            if (p) {
+              sel = p;
+              first = null;
+              clickedHole = d.cand.n;
+              animPairKey = kk(p);
+              $("msg").textContent = `Positions ${p.a} and ${p.b} selected.`;
+              fx("select");
+              requestRender();
+            }
+          }
+        } else {
+          suppressClickUntil = Date.now() + 500;
+          pick(d.n);
+        }
       }
 
       /* ---------- section visibility with left checkboxes ---------- */
@@ -2867,6 +3342,33 @@
       });
       updateFxUI();
 
+      /* ---------- body-part filter ---------- */
+      function togglePartFilter(part) {
+        if (!part) return;
+        partFilter = partFilter === part ? null : part;
+        fx("tap");
+        requestRender();
+      }
+      $("parts").addEventListener("click", (e) => {
+        const el = e.target.closest(".part[data-part]");
+        if (!el) return;
+        togglePartFilter(el.dataset.part);
+      });
+      $("parts").addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const el = e.target.closest(".part[data-part]");
+        if (!el) return;
+        e.preventDefault();
+        togglePartFilter(el.dataset.part);
+      });
+      $("filterBar").addEventListener("click", (e) => {
+        if (e.target.closest("#filterClear")) {
+          partFilter = null;
+          fx("tap");
+          requestRender();
+        }
+      });
+
       /* ---------- events ---------- */
       $("themeBar").addEventListener("click", (e) => {
         const b = e.target.closest(".theme-swatch");
@@ -2879,7 +3381,9 @@
         requestRender();
       });
 
+      $("board").addEventListener("pointerdown", onBoardPointerDown);
       $("board").addEventListener("click", (e) => {
+        if (Date.now() < suppressClickUntil) return;
         const g = e.target.closest(".hole");
         if (!g) return;
         pick(+g.dataset.n);
