@@ -9,7 +9,7 @@
     <title>Push-up board tracker</title>
     <meta
       name="claude:search"
-      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions with sound and haptics, and lets you show or hide UI sections with checkboxes."
+      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions with sound and haptics, a foldable 3D board, mobile fit, and lets you show or hide UI sections with checkboxes."
     />
     <style>
       :root {
@@ -1151,6 +1151,14 @@
         #descWrap {
           grid-column: auto;
         }
+        .wrap {
+          overflow-x: visible;
+        }
+        svg {
+          min-width: 0;
+          width: 100%;
+          height: auto;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         * {
@@ -1845,6 +1853,9 @@
           stroke: "rgba(255,255,255,.10)",
           master: "#ffd24a",
           masterGlow: "#ffb347",
+          edge: "#000",
+          broken: "rgba(255,255,255,.12)",
+          hasPat: true,
           defs: `
       <radialGradient id="bgGrad" cx="50%" cy="0%" r="130%">
         <stop offset="0%" stop-color="#33343b"/>
@@ -1883,6 +1894,9 @@
           stroke: "rgba(255,255,255,.06)",
           master: "#ffd24a",
           masterGlow: "#d98b2b",
+          edge: "#000",
+          broken: "rgba(255,255,255,.09)",
+          hasPat: true,
           defs: `
       <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#1e1e21"/>
@@ -1915,6 +1929,9 @@
           stroke: "rgba(255,214,110,.45)",
           master: "#fffbe6",
           masterGlow: "#fff3b0",
+          edge: "#1a1203",
+          broken: "rgba(255,240,200,.36)",
+          hasPat: false,
           defs: `
       <radialGradient id="bgGrad" cx="50%" cy="8%" r="140%">
         <stop offset="0%" stop-color="#4a3710"/>
@@ -1927,22 +1944,6 @@
         <stop offset="70%" stop-color="#000" stop-opacity=".18"/>
         <stop offset="100%" stop-color="#000" stop-opacity=".5"/>
       </linearGradient>
-      <pattern id="texPat" width="96" height="96" patternUnits="userSpaceOnUse">
-        <g fill="none" stroke="#e6c560" stroke-width="1.05" opacity=".34">
-          <path d="M48 8c-9 9-9 25 0 34 9-9 9-25 0-34z"/>
-          <path d="M48 88c-9-9-9-25 0-34 9 9 9 25 0 34z"/>
-          <path d="M8 48c9-9 25-9 34 0-9 9-25 9-34 0z"/>
-          <path d="M88 48c-9-9-25-9-34 0 9 9 25 9 34 0z"/>
-          <circle cx="48" cy="48" r="6.5"/>
-          <circle cx="0" cy="0" r="4"/>
-          <circle cx="96" cy="0" r="4"/>
-          <circle cx="0" cy="96" r="4"/>
-          <circle cx="96" cy="96" r="4"/>
-        </g>
-        <g fill="none" stroke="#7a5c12" stroke-width=".65" opacity=".28">
-          <path d="M0 0 L96 96 M96 0 L0 96"/>
-        </g>
-      </pattern>
       <linearGradient id="divGrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#f3d36a" stop-opacity="0"/>
         <stop offset="25%" stop-color="#f3d36a" stop-opacity=".55"/>
@@ -1964,6 +1965,9 @@
           stroke: "rgba(200,215,230,.22)",
           master: "#ffd24a",
           masterGlow: "#ffb347",
+          edge: "#000",
+          broken: "rgba(210,225,240,.22)",
+          hasPat: true,
           defs: `
       <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#4b525c"/>
@@ -2002,6 +2006,9 @@
           stroke: "rgba(58,240,255,.22)",
           master: "#ffe066",
           masterGlow: "#ff4fd8",
+          edge: "#000",
+          broken: "rgba(120,240,255,.24)",
+          hasPat: true,
           defs: `
       <radialGradient id="bgGrad" cx="50%" cy="12%" r="130%">
         <stop offset="0%" stop-color="#171e2e"/>
@@ -2204,6 +2211,11 @@
         const flashHoles = new Set();
         if (flags.clickedHole) flashHoles.add(flags.clickedHole);
         animHoles.forEach((n) => flashHoles.add(n));
+        const BX = 12,
+          BY = 6,
+          BW = 1351,
+          BH = 374;
+        const brokenCol = th.broken || "rgba(255,255,255,.11)";
         let s = `<svg${flags.themeChanged ? ' class="board-fade"' : ""} viewBox="0 0 ${VW} ${VH}" role="group" aria-label="Push-up board, left and right sections">
   <defs>
     ${th.defs}
@@ -2228,20 +2240,28 @@
       <stop offset="42%" stop-color="#fff" stop-opacity=".06"/>
       <stop offset="100%" stop-color="#000" stop-opacity=".55"/>
     </linearGradient>
+    <linearGradient id="foldGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000" stop-opacity=".55"/>
+      <stop offset="35%" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="50%" stop-color="#fff" stop-opacity=".20"/>
+      <stop offset="65%" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="100%" stop-color="#000" stop-opacity=".55"/>
+    </linearGradient>
   </defs>
-  <rect x="0" y="0" width="680" height="${VH}" rx="38" fill="url(#bgGrad)" stroke="${th.stroke}" stroke-width="1.5"/>
-  <rect x="0" y="0" width="680" height="${VH}" rx="38" fill="url(#texPat)"/>
-  ${th.gloss ? `<rect x="0" y="0" width="680" height="${VH}" rx="38" fill="url(#glossGrad)"/>` : ""}
-  <rect x="696" y="0" width="679" height="${VH}" rx="38" fill="url(#bgGrad)" stroke="${th.stroke}" stroke-width="1.5"/>
-  <rect x="696" y="0" width="679" height="${VH}" rx="38" fill="url(#texPat)"/>
-  ${th.gloss ? `<rect x="696" y="0" width="679" height="${VH}" rx="38" fill="url(#glossGrad)"/>` : ""}
-  <line x1="688" y1="46" x2="688" y2="${VH - 46}" stroke="url(#divGrad)" stroke-width="3" stroke-linecap="round"/>`;
+  <rect x="${BX + 5}" y="${BY + 12}" width="${BW - 10}" height="${BH}" rx="36" fill="${th.edge || "#000"}" opacity=".55"/>
+  <rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#bgGrad)" stroke="${th.stroke}" stroke-width="1.5"/>
+  ${th.hasPat !== false ? `<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#texPat)"/>` : ""}
+  ${th.gloss ? `<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="34" fill="url(#glossGrad)"/>` : ""}
+  <rect x="${BX + 3}" y="${BY + 3}" width="${BW - 6}" height="${BH - 6}" rx="31" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.4"/>
+  <rect x="681" y="${BY + 10}" width="14" height="${BH - 20}" rx="7" fill="url(#foldGrad)"/>
+  <circle cx="688" cy="${BY + 58}" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+  <circle cx="688" cy="${BY + BH - 58}" r="7" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`;
         const L = (A, B, s2) => [hx(A, s2), hy(A, s2), hx(B, s2), hy(B, s2)];
         // faint broken lines for every fitting combination
         P.forEach((p) => {
           for (let s2 = 0; s2 < 2; s2++) {
             const [x1, y1, x2, y2] = L(H[p.a - 1], H[p.b - 1], s2);
-            s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.11)" stroke-width="2" stroke-dasharray="3 10" stroke-linecap="round"/>`;
+            s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${brokenCol}" stroke-width="2" stroke-dasharray="3 10" stroke-linecap="round"/>`;
           }
         });
         P.forEach((p) => {
