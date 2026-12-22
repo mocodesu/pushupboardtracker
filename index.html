@@ -9,7 +9,7 @@
     <title>Push-up board tracker</title>
     <meta
       name="claude:search"
-      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps and saved history, offers five dark premium textured board themes, animated interactions with sound and haptics, drag-to-select handles, ghost handle animation, body-part filtering, streaks, a foldable 3D board, mobile fit, and lets you show or hide UI sections with checkboxes."
+      content="A horizontal push-up board tracker with 20 handle holes in two mirrored sections. It finds which hole pairs fit the handle by distance, draws a mirrored line on both sections for each handle position, tracks reps and sets per position with uniform or descending goals, shows total reps, progressive per-session history, editable saved sessions, per-position totals, five dark premium textured board themes, animated interactions with sound and haptics, drag-to-select handles, ghost handle animation, body-part filtering, streaks, shuffle mode, a foldable 3D board, mobile fit, and lets you show or hide UI sections with checkboxes."
     />
     <style>
       :root {
@@ -671,6 +671,11 @@
         border-radius: 999px;
         font-weight: 550;
       }
+      .board-controls #bcReshuffle {
+        padding: 8px 10px;
+        font-size: 1rem;
+        line-height: 1;
+      }
       .board-controls .bc-done {
         background: var(--accent);
         color: var(--accent-ink);
@@ -832,6 +837,39 @@
       }
       .rchip:hover {
         background: var(--surface-2);
+      }
+
+      /* edit banner */
+      .edit-banner {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        border: 1px solid #f2c230;
+        border-radius: 12px;
+        background: rgba(242, 194, 48, 0.12);
+        font-size: 0.86rem;
+        color: var(--ink);
+        margin: 8px 0 4px;
+      }
+      .edit-banner[hidden] {
+        display: none;
+      }
+      .edit-banner b {
+        font-weight: 650;
+      }
+      .edit-banner .eb-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .edit-banner button {
+        padding: 5px 10px;
+        font-size: 0.8rem;
+        border-radius: 999px;
+        box-shadow: none;
       }
 
       .sess-strip {
@@ -1037,6 +1075,133 @@
         line-height: 1.4;
       }
 
+      /* progressive progress chart */
+      .prog-box {
+        margin: 10px 0 12px;
+      }
+      .prog-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 0.8rem;
+        color: var(--mut);
+        margin-bottom: 6px;
+      }
+      .prog-head b {
+        color: var(--ink);
+        font-weight: 650;
+        font-size: 0.86rem;
+      }
+      .prog-bars {
+        display: flex;
+        align-items: stretch;
+        gap: 5px;
+        height: 110px;
+        padding: 8px 8px 4px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface-2);
+      }
+      .pcol {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 8px;
+        max-width: 36px;
+      }
+      .pbar {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+      }
+      .pbar i {
+        width: 100%;
+        border-radius: 4px 4px 0 0;
+        background: var(--ink);
+        opacity: 0.72;
+        min-height: 3px;
+        transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .pcol:hover .pbar i {
+        opacity: 1;
+      }
+      .pcol span {
+        font-size: 0.62rem;
+        text-align: center;
+        color: var(--mut);
+        margin-top: 3px;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .pos-box {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface-2);
+        margin: 10px 0 4px;
+        overflow: hidden;
+      }
+      .pos-box summary {
+        cursor: pointer;
+        padding: 9px 12px;
+        font-weight: 600;
+        font-size: 0.86rem;
+        list-style: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .pos-box summary::-webkit-details-marker {
+        display: none;
+      }
+      .pos-box summary::after {
+        content: "▾";
+        color: var(--mut);
+        font-size: 0.8rem;
+        transition: transform 0.15s ease;
+      }
+      .pos-box[open] summary::after {
+        transform: rotate(180deg);
+      }
+      #posTotals {
+        padding: 0 8px 8px;
+      }
+      .pt-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line-2);
+        font-size: 0.85rem;
+      }
+      .pt-row:last-child {
+        border-bottom: none;
+      }
+      .pt-pair {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+      .pt-pair .dot {
+        width: 9px;
+        height: 9px;
+      }
+      .pt-reps {
+        font-variant-numeric: tabular-nums;
+      }
+      .pt-reps b {
+        font-weight: 700;
+      }
+      .pt-meta {
+        color: var(--mut);
+        font-size: 0.78rem;
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+      }
+
       details.hrec {
         border: 1px solid var(--line);
         border-radius: var(--radius-sm);
@@ -1088,7 +1253,18 @@
         height: 10px;
         margin: 0 3px;
       }
+      .h-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
       .hdel {
+        padding: 5px 11px;
+        font-size: 0.82rem;
+        border-radius: 999px;
+      }
+      .hedit {
         padding: 5px 11px;
         font-size: 0.82rem;
         border-radius: 999px;
@@ -1270,6 +1446,10 @@
           width: 100%;
           height: auto;
         }
+        .prog-bars {
+          height: 96px;
+          padding: 6px 6px 3px;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         * {
@@ -1370,6 +1550,28 @@
               role="group"
               aria-label="Board controls"
             >
+              <button
+                type="button"
+                class="bc-stage"
+                id="bcShuffle"
+                data-action="shuffle"
+                aria-pressed="false"
+                title="Randomize position order"
+              >
+                Shuffle
+              </button>
+              <button
+                type="button"
+                class="bc-stage"
+                id="bcReshuffle"
+                data-action="reshuffle"
+                title="New random order"
+                aria-label="Reshuffle"
+                style="display: none"
+              >
+                ↻
+              </button>
+              <span class="bc-sep" aria-hidden="true"></span>
               <button type="button" class="bc-stage" data-action="tried">
                 Tried
               </button>
@@ -1421,6 +1623,8 @@
               <h2 style="margin: 0">Reps &amp; sets</h2>
               <div class="sess-strip" id="sessStats"></div>
             </div>
+
+            <div class="edit-banner" id="editBanner" hidden></div>
 
             <details class="goal-box" id="goalBox">
               <summary id="goalSummary">Goal</summary>
@@ -1492,6 +1696,11 @@
           <div class="card" id="card-history">
             <h2>History</h2>
             <div class="msg" id="histSum"></div>
+            <div class="prog-box" id="progBox"></div>
+            <details class="pos-box" id="posBox">
+              <summary>Per-position totals</summary>
+              <div id="posTotals"></div>
+            </details>
             <div id="histList"></div>
           </div>
         </div>
@@ -1890,6 +2099,23 @@
               delay: 0.05,
             });
             break;
+          case "saved":
+            tone({ freq: 523.25, type: "sine", dur: 0.12, gain: 0.08 });
+            tone({
+              freq: 783.99,
+              type: "sine",
+              dur: 0.16,
+              gain: 0.07,
+              delay: 0.08,
+            });
+            tone({
+              freq: 1046.5,
+              type: "triangle",
+              dur: 0.14,
+              gain: 0.05,
+              delay: 0.16,
+            });
+            break;
           case "theme":
             tone({ freq: 880, type: "sine", dur: 0.14, gain: 0.07 });
             tone({
@@ -1898,6 +2124,31 @@
               dur: 0.2,
               gain: 0.05,
               delay: 0.05,
+            });
+            break;
+          case "shuffle":
+            tone({
+              freq: 700,
+              type: "triangle",
+              dur: 0.05,
+              gain: 0.07,
+              glideTo: 1000,
+            });
+            tone({
+              freq: 900,
+              type: "triangle",
+              dur: 0.05,
+              gain: 0.06,
+              delay: 0.05,
+              glideTo: 1300,
+            });
+            tone({
+              freq: 1100,
+              type: "sine",
+              dur: 0.06,
+              gain: 0.05,
+              delay: 0.1,
+              glideTo: 1500,
             });
             break;
           case "toggle":
@@ -1941,7 +2192,9 @@
           rmset: [6],
           goal: [15],
           finish: [25, 20, 25, 20, 45],
+          saved: [12, 20, 12],
           theme: [10],
+          shuffle: [8, 15, 8],
           toggle: [5],
           error: [20],
           next: [10],
@@ -2171,6 +2424,81 @@
         } catch (e) {}
       };
 
+      /* shuffle mode */
+      const SHKEY = "pushboard-shuffle-v1";
+      let shuffleOn = false,
+        shuffleOrder = null;
+      try {
+        const j = localStorage.getItem(SHKEY);
+        if (j) {
+          const o = JSON.parse(j) || {};
+          shuffleOn = !!o.on;
+          if (Array.isArray(o.order))
+            shuffleOrder = o.order.filter((x) => typeof x === "string");
+        }
+      } catch (e) {}
+      const saveShuffle = () => {
+        try {
+          localStorage.setItem(
+            SHKEY,
+            JSON.stringify({ on: shuffleOn, order: shuffleOrder || [] }),
+          );
+        } catch (e) {}
+      };
+      function shuffleArray(a) {
+        const arr = a.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const t = arr[i];
+          arr[i] = arr[j];
+          arr[j] = t;
+        }
+        return arr;
+      }
+      function newShuffleOrder() {
+        shuffleOrder = shuffleArray(P.map((p) => kk(p)));
+        saveShuffle();
+      }
+      function ensureShuffleOrder() {
+        if (!shuffleOn) {
+          shuffleOrder = null;
+          return;
+        }
+        const keys = P.map((p) => kk(p));
+        let ok = false;
+        if (shuffleOrder && shuffleOrder.length === keys.length) {
+          const have = new Set(shuffleOrder);
+          ok = true;
+          for (const k of keys) {
+            if (!have.has(k)) {
+              ok = false;
+              break;
+            }
+          }
+        }
+        if (!ok) {
+          shuffleOrder = shuffleArray(keys);
+          saveShuffle();
+        }
+      }
+      function orderedP() {
+        if (!shuffleOn) return P.slice();
+        ensureShuffleOrder();
+        const map = new Map(P.map((p) => [kk(p), p]));
+        const out = [];
+        for (const k of shuffleOrder || []) {
+          const p = map.get(k);
+          if (p) out.push(p);
+        }
+        if (out.length < P.length) {
+          const seen = new Set(out.map((p) => kk(p)));
+          P.forEach((p) => {
+            if (!seen.has(kk(p))) out.push(p);
+          });
+        }
+        return out;
+      }
+
       /* animation tracking */
       let animPairKey = null;
       let clickedHole = null;
@@ -2189,6 +2517,8 @@
         dragMoveH = null,
         dragUpH = null,
         suppressClickUntil = 0;
+      /* edit snapshot */
+      let editSnapshot = null;
 
       /* ---------- reps & sets state ---------- */
       const RKEY = "pushboard-reps-v1";
@@ -2230,6 +2560,7 @@
         )
       )
         R.date = todayISO();
+      if (!("editingId" in R)) R.editingId = null;
       const saveR = () => {
         try {
           localStorage.setItem(
@@ -2620,6 +2951,7 @@
 
       /* ---------- reps helpers ---------- */
       function syncAutoDone(k) {
+        if (R.editingId) return false;
         if (!R.autoDone) return false;
         const p = findK(k);
         if (!p) return false;
@@ -2650,7 +2982,8 @@
         return auto;
       }
       function scopeList() {
-        return R.scope === "notDone" ? P.filter((p) => st(p) < 2) : P.slice();
+        const ord = orderedP();
+        return R.scope === "notDone" ? ord.filter((p) => st(p) < 2) : ord;
       }
       function goalText() {
         return R.mode === "uniform"
@@ -2699,6 +3032,7 @@
           const lastT = start - (used - 1) * step;
           txt = `Goal set: descending ${start} → ${lastT} across ${used} position${used === 1 ? "" : "s"} (${sum} reps total)`;
         }
+        if (shuffleOn) txt += " · shuffled order";
         if (skip)
           txt += `. ${skip} position${skip === 1 ? "" : "s"} skipped (target would be 0 or less)`;
         if (auto)
@@ -2713,7 +3047,9 @@
           if (e) e.sets = [];
         });
         saveR();
-        $("goalInfo").textContent = "All logged sets cleared. Targets kept.";
+        $("goalInfo").textContent = R.editingId
+          ? "Cleared sets in this edit. Targets kept."
+          : "All logged sets cleared. Targets kept.";
         fx("clear");
         requestRender();
       }
@@ -2742,17 +3078,19 @@
       }
 
       function sessHTML() {
-        if (!P.length) return "";
-        return P.map((p) => {
-          const k = kk(p),
-            t = targetOf(k),
-            sets = setsOf(k),
-            tot = totalOf(k),
-            met = metOf(k);
-          const A = COL[H[p.a - 1].p],
-            B = COL[H[p.b - 1].p];
-          const setsTxt = sets.length ? sets.join(" · ") : "—";
-          return `<div class="srow${sel && kk(sel) === k ? " cur" : ""}${met ? " met" : ""}" data-k="${k}">
+        const ord = orderedP();
+        if (!ord.length) return "";
+        return ord
+          .map((p) => {
+            const k = kk(p),
+              t = targetOf(k),
+              sets = setsOf(k),
+              tot = totalOf(k),
+              met = metOf(k);
+            const A = COL[H[p.a - 1].p],
+              B = COL[H[p.b - 1].p];
+            const setsTxt = sets.length ? sets.join(" · ") : "—";
+            return `<div class="srow${sel && kk(sel) === k ? " cur" : ""}${met ? " met" : ""}" data-k="${k}">
       <div class="srow-top">
         <button class="spick" type="button" data-k="${k}" aria-label="Select holes ${p.a} and ${p.b}"><i class="dot" style="background:${A}"></i>${p.a}<i class="dot" style="background:${B}"></i>${p.b}</button>
         <span class="stot">${tot}${t != null ? "/" + t : ""}${met ? " ✓" : ""}</span>
@@ -2762,7 +3100,8 @@
         <button class="addset" type="button" data-k="${k}" aria-label="Add set of ${nextOf(k)}">+</button>
       </div>
     </div>`;
-        }).join("");
+          })
+          .join("");
       }
 
       function renderSess() {
@@ -2782,6 +3121,9 @@
     <span><b>${s.withTgt ? s.met + "/" + s.withTgt : "—"}</b> targets</span>
     <span><b>${s.tgt ? s.tgt.toLocaleString() : "—"}</b> goal</span>`;
         $("sessList").innerHTML = sessHTML();
+        const fin = $("finishBtn");
+        if (fin)
+          fin.textContent = R.editingId ? "Save changes" : "Finish session";
       }
 
       function renderRepCtl() {
@@ -2820,6 +3162,10 @@
       }
 
       function finishSession() {
+        if (R.editingId) {
+          saveEditedSession();
+          return;
+        }
         const items = Object.keys(R.entries)
           .map((k) => {
             const e = R.entries[k] || {};
@@ -2866,6 +3212,7 @@
         if (HST.length > 200) HST.length = 200;
         R.entries = {};
         R.date = todayISO();
+        if (shuffleOn) newShuffleOrder();
         saveR();
         markActive(rec.date);
         markActive(todayISO());
@@ -2875,6 +3222,205 @@
         requestRender();
       }
 
+      /* ---------- editing saved sessions ---------- */
+      function startEditSession(id) {
+        const rec = HST.find((r) => String(r.id) === String(id));
+        if (!rec) return;
+        editSnapshot = {
+          entries: JSON.parse(JSON.stringify(R.entries || {})),
+          editingId: R.editingId || null,
+          date: R.date,
+        };
+        const ents = {};
+        (rec.items || []).forEach((it) => {
+          const k = it.key || (it.a || 0) + "-" + (it.b || 0);
+          const sets = Array.isArray(it.sets)
+            ? it.sets.map(Number).filter((n) => n > 0)
+            : [];
+          const t =
+            typeof it.target === "number" && it.target > 0 ? it.target : null;
+          const last = sets.length ? sets[sets.length - 1] : null;
+          ents[k] = { target: t, sets: sets.slice(), next: last || t || 10 };
+        });
+        R.entries = ents;
+        R.editingId = rec.id;
+        R.date = rec.date || todayISO();
+        saveR();
+        fx("select");
+        requestRender();
+      }
+      function saveEditedSession() {
+        if (!R.editingId) {
+          finishSession();
+          return;
+        }
+        const rec = HST.find((r) => String(r.id) === String(R.editingId));
+        if (!rec) {
+          R.editingId = null;
+          R.entries = {};
+          R.date = todayISO();
+          editSnapshot = null;
+          saveR();
+          requestRender();
+          return;
+        }
+        const items = Object.keys(R.entries)
+          .map((k) => {
+            const e = R.entries[k] || {};
+            const parts = k.split("-").map(Number);
+            const a = parts[0],
+              b = parts[1];
+            const s = Array.isArray(e.sets)
+              ? e.sets.map((x) => +x || 0).filter((x) => x > 0)
+              : [];
+            const t =
+              typeof e.target === "number" && e.target > 0 ? e.target : null;
+            const tot = s.reduce((x, y) => x + y, 0);
+            return {
+              a,
+              b,
+              key: k,
+              target: t,
+              sets: s,
+              total: tot,
+              met: t != null && tot >= t,
+            };
+          })
+          .filter((it) => it.a && it.b && (it.sets.length || it.target != null))
+          .sort((x, y) => x.a - y.a || x.b - y.b);
+        if (!items.length) {
+          $("goalInfo").textContent =
+            "Nothing to save — add a set, or use Remove on the history entry.";
+          fx("error");
+          return;
+        }
+        rec.items = items;
+        rec.totalReps = items.reduce((a, it) => a + it.total, 0);
+        rec.totalSets = items.reduce((a, it) => a + it.sets.length, 0);
+        rec.positionsMet = items.filter((it) => it.met).length;
+        rec.positionsTotal = items.length;
+        rec.editedAt = new Date().toISOString();
+        R.entries = {};
+        R.editingId = null;
+        R.date = todayISO();
+        editSnapshot = null;
+        saveR();
+        $("goalInfo").textContent = "Session updated.";
+        fx("saved");
+        requestRender();
+      }
+      function cancelEditSession() {
+        if (!R.editingId) return;
+        if (editSnapshot) {
+          R.entries = editSnapshot.entries || {};
+          R.editingId = editSnapshot.editingId || null;
+          R.date = editSnapshot.date || todayISO();
+        } else {
+          R.entries = {};
+          R.editingId = null;
+          R.date = todayISO();
+        }
+        editSnapshot = null;
+        saveR();
+        $("goalInfo").textContent = "Edit cancelled.";
+        fx("toggle");
+        requestRender();
+      }
+      function renderEditBanner() {
+        const el = $("editBanner");
+        if (!el) return;
+        const rec = R.editingId
+          ? HST.find((r) => String(r.id) === String(R.editingId))
+          : null;
+        if (!rec) {
+          el.hidden = true;
+          el.innerHTML = "";
+          return;
+        }
+        el.hidden = false;
+        let time = "";
+        if (rec.finishedAt) {
+          const d = new Date(rec.finishedAt);
+          if (!isNaN(d))
+            time =
+              " · " +
+              d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        }
+        el.innerHTML = `<div><b>Editing session</b> · ${fmtDate(rec.date)}${time}</div>
+    <div class="eb-actions"><button type="button" id="ebSave">Save changes</button><button type="button" id="ebCancel">Cancel</button></div>`;
+      }
+
+      /* ---------- history & progressive tracking ---------- */
+      function renderProgress() {
+        const wrap = $("progBox");
+        if (!wrap) return;
+        if (!HST.length) {
+          wrap.innerHTML = "";
+          return;
+        }
+        const sessions = [...HST].sort((a, b) => {
+          const da = String(a.date || ""),
+            db = String(b.date || "");
+          if (da !== db) return da.localeCompare(db);
+          return String(a.finishedAt || "").localeCompare(
+            String(b.finishedAt || ""),
+          );
+        });
+        const MAX = 24;
+        const shown = sessions.slice(-MAX);
+        const max = Math.max(1, ...shown.map((s) => +s.totalReps || 0));
+        const bars = shown
+          .map((s, i) => {
+            const v = +s.totalReps || 0;
+            const pct = Math.max(3, Math.round((v / max) * 100));
+            const d = fmtDate(s.date);
+            const dayRaw = String(s.date || "").split("-")[2] || "";
+            const day = dayRaw.replace(/^0/, "");
+            const isLast = i === shown.length - 1;
+            return `<div class="pcol" title="${d} · ${v.toLocaleString()} reps"><div class="pbar"><i style="height:${pct}%;${isLast ? "background:#2fa84f;opacity:1" : ""}"></i></div><span>${day || "·"}</span></div>`;
+          })
+          .join("");
+        wrap.innerHTML = `<div class="prog-head"><b>Reps per session</b><span>${shown.length < sessions.length ? `last ${shown.length} of ${sessions.length}` : `${sessions.length} session${sessions.length === 1 ? "" : "s"}`}</span></div><div class="prog-bars">${bars}</div>`;
+      }
+      function renderPosTotals() {
+        const el = $("posTotals");
+        if (!el) return;
+        const map = {};
+        HST.forEach((rec) => {
+          (rec.items || []).forEach((it) => {
+            const key = it.key || (it.a || 0) + "-" + (it.b || 0);
+            if (!it.a || !it.b) return;
+            if (!map[key])
+              map[key] = {
+                a: it.a,
+                b: it.b,
+                reps: 0,
+                sets: 0,
+                sessions: 0,
+                last: rec.date || "",
+              };
+            map[key].reps += +it.total || 0;
+            map[key].sets += Array.isArray(it.sets) ? it.sets.length : 0;
+            map[key].sessions++;
+            if ((rec.date || "") > map[key].last)
+              map[key].last = rec.date || "";
+          });
+        });
+        const rows = Object.values(map).sort(
+          (x, y) => y.reps - x.reps || x.a - y.a || x.b - y.b,
+        );
+        if (!rows.length) {
+          el.innerHTML = '<div class="msg">No saved session data yet.</div>';
+          return;
+        }
+        el.innerHTML = rows
+          .map((v) => {
+            const ca = COL[(H[v.a - 1] || {}).p] || "#888",
+              cb = COL[(H[v.b - 1] || {}).p] || "#888";
+            return `<div class="pt-row"><span class="pt-pair"><i class="dot" style="background:${ca}"></i>${v.a}<i class="dot" style="background:${cb}"></i>${v.b}</span><span class="pt-reps"><b>${v.reps.toLocaleString()}</b> reps</span><span class="pt-meta">${v.sets} set${v.sets === 1 ? "" : "s"} · ${v.sessions} session${v.sessions === 1 ? "" : "s"}${v.last ? " · " + fmtDate(v.last) : ""}</span></div>`;
+          })
+          .join("");
+      }
       function renderHist() {
         const n = HST.length;
         const reps = HST.reduce((a, r) => a + (+r.totalReps || 0), 0);
@@ -2882,6 +3428,8 @@
         $("histSum").textContent = n
           ? `Saved sessions: ${n} session${n === 1 ? "" : "s"} · ${sets.toLocaleString()} sets · ${reps.toLocaleString()} reps`
           : "";
+        renderProgress();
+        renderPosTotals();
         $("histList").innerHTML = !n
           ? ""
           : HST.map((rec) => {
@@ -2896,7 +3444,8 @@
                     minute: "2-digit",
                   });
               }
-              return `<details class="hrec"><summary><b>${date}</b>${time ? " · " + time : ""} · ${items.length} position${items.length === 1 ? "" : "s"} · ${Number(rec.totalSets || 0).toLocaleString()} sets · ${Number(rec.totalReps || 0).toLocaleString()} reps${rec.positionsMet ? ` · ${rec.positionsMet} met` : ""}</summary>
+              const edited = rec.editedAt ? " · edited" : "";
+              return `<details class="hrec"><summary><b>${date}</b>${time ? " · " + time : ""} · ${items.length} position${items.length === 1 ? "" : "s"} · ${Number(rec.totalSets || 0).toLocaleString()} sets · ${Number(rec.totalReps || 0).toLocaleString()} reps${rec.positionsMet ? ` · ${rec.positionsMet} met` : ""}${edited}</summary>
       ${rec.goalText ? `<div class="msg">${rec.goalText}</div>` : ""}
       <ul class="hitems">${items
         .map((it) => {
@@ -2906,7 +3455,7 @@
           return `<li><i class="dot" style="background:${ca}"></i>${it.a} &amp; ${it.b}<i class="dot" style="background:${cb}"></i> — ${setsArr.length ? setsArr.join(" + ") : "no sets"} = <b>${it.total || 0}</b>${it.target != null ? ` / ${it.target}` : ""}${it.met ? " ✓" : ""}</li>`;
         })
         .join("")}</ul>
-      <button type="button" class="hdel" data-id="${rec.id}">Remove</button></details>`;
+      <div class="h-actions"><button type="button" class="hedit" data-id="${rec.id}">Edit</button><button type="button" class="hdel" data-id="${rec.id}">Remove</button></div></details>`;
             }).join("");
       }
 
@@ -2926,6 +3475,14 @@
               btn.disabled = !sel && !first;
             } else if (a === "next") {
               btn.disabled = !P.some((p) => st(p) < 2);
+            } else if (a === "shuffle") {
+              btn.classList.toggle("on", shuffleOn);
+              btn.setAttribute("aria-pressed", shuffleOn ? "true" : "false");
+              btn.title = shuffleOn
+                ? "Shuffle on — tap to turn off"
+                : "Randomize position order";
+            } else if (a === "reshuffle") {
+              btn.style.display = shuffleOn ? "" : "none";
             }
           });
       }
@@ -2949,11 +3506,14 @@
         requestRender();
       }
       function goNextNotDone() {
-        const p = P.find((p) => st(p) < 2);
+        const ord = orderedP();
+        const p = ord.find((p) => st(p) < 2);
         sel = p || sel;
         first = null;
         $("msg").textContent = p
-          ? "Next not-done position selected."
+          ? shuffleOn
+            ? "Next not-done position (random order) selected."
+            : "Next not-done position selected."
           : "Every position is done or mastered.";
         fx("next");
         requestRender();
@@ -2986,6 +3546,7 @@
           first || "",
           partFilter || "",
           String(narrowLayout),
+          String(shuffleOn),
         ]
           .concat(
             Object.keys(S)
@@ -3024,15 +3585,17 @@
             })
             .join("") +
           `<div class="part"><b><span>Positions done</span><span>${doneCount}/${P.length}</span></b><div class="bar"><i style="width:${P.length ? (doneCount / P.length) * 100 : 0}%;background:var(--ink)"></i></div></div>`;
-        $("list").innerHTML = P.map((p) => {
-          const v = st(p),
-            A = COL[H[p.a - 1].p],
-            B = COL[H[p.b - 1].p];
-          const flt =
-            partFilter &&
-            !(H[p.a - 1].p === partFilter || H[p.b - 1].p === partFilter);
-          return `<button class="chip${sel && kk(sel) === kk(p) ? " cur" : ""}${v >= 2 ? " done" : ""}${flt ? " filtered" : ""}" data-k="${kk(p)}" type="button"><s style="background:linear-gradient(90deg,${A},${B});opacity:${[0.2, 0.5, 0.9, 1][v]}"></s>${p.a} and ${p.b} <small style="color:var(--mut)">${["", "tried", "✓", "★"][v]}</small></button>`;
-        }).join("");
+        $("list").innerHTML = orderedP()
+          .map((p) => {
+            const v = st(p),
+              A = COL[H[p.a - 1].p],
+              B = COL[H[p.b - 1].p];
+            const flt =
+              partFilter &&
+              !(H[p.a - 1].p === partFilter || H[p.b - 1].p === partFilter);
+            return `<button class="chip${sel && kk(sel) === kk(p) ? " cur" : ""}${v >= 2 ? " done" : ""}${flt ? " filtered" : ""}" data-k="${kk(p)}" type="button"><s style="background:linear-gradient(90deg,${A},${B});opacity:${[0.2, 0.5, 0.9, 1][v]}"></s>${p.a} and ${p.b} <small style="color:var(--mut)">${["", "tried", "✓", "★"][v]}</small></button>`;
+          })
+          .join("");
         if (sel) {
           const v = st(sel);
           $("selTxt").innerHTML =
@@ -3053,6 +3616,7 @@
         stageClickAnim = null;
         renderBoardControls();
         renderSess();
+        renderEditBanner();
         renderRepCtl();
         newSetInfo = null;
         renderHist();
@@ -3478,6 +4042,23 @@
           setTimeout(() => btn.classList.remove("btn-anim"), 400);
         }
         const a = btn.dataset.action;
+        if (a === "shuffle") {
+          shuffleOn = !shuffleOn;
+          if (shuffleOn) {
+            newShuffleOrder();
+          } else {
+            shuffleOrder = null;
+            saveShuffle();
+          }
+          fx(shuffleOn ? "shuffle" : "toggle");
+          return requestRender();
+        }
+        if (a === "reshuffle") {
+          if (!shuffleOn) return;
+          newShuffleOrder();
+          fx("shuffle");
+          return requestRender();
+        }
         if (a === "tried") return setStageForSel(1);
         if (a === "done") return setStageForSel(2);
         if (a === "mastered") return setStageForSel(3);
@@ -3529,7 +4110,7 @@
       $("autoDone").onchange = (e) => {
         R.autoDone = e.target.checked;
         saveR();
-        if (R.autoDone) {
+        if (R.autoDone && !R.editingId) {
           let n = 0;
           P.forEach((p) => {
             if (syncAutoDone(kk(p))) n++;
@@ -3549,10 +4130,27 @@
         setTimeout(() => b.classList.remove("btn-anim"), 400);
         applyGoal();
       };
-      $("finishBtn").onclick = () =>
-        twoTap($("finishBtn"), "Tap again to save", finishSession);
+      $("finishBtn").onclick = () => {
+        if (R.editingId)
+          twoTap($("finishBtn"), "Tap again to save", saveEditedSession);
+        else twoTap($("finishBtn"), "Tap again to save", finishSession);
+      };
       $("clearReps").onclick = () =>
         twoTap($("clearReps"), "Tap again to clear", clearAllReps);
+
+      /* edit banner actions */
+      $("card-session").addEventListener("click", (e) => {
+        const save = e.target.closest("#ebSave");
+        if (save) {
+          twoTap(save, "Tap again to save", saveEditedSession);
+          return;
+        }
+        const cancel = e.target.closest("#ebCancel");
+        if (cancel) {
+          cancelEditSession();
+          return;
+        }
+      });
 
       $("sessList").addEventListener("click", (e) => {
         const add = e.target.closest(".addset");
@@ -3640,12 +4238,44 @@
         }
       });
 
+      /* history actions: edit + remove */
       $("histList").addEventListener("click", (e) => {
+        const bEdit = e.target.closest(".hedit");
+        if (bEdit) {
+          const id = bEdit.dataset.id;
+          const hasCur =
+            Object.keys(R.entries).some(
+              (k) =>
+                Array.isArray(R.entries[k].sets) && R.entries[k].sets.length,
+            ) || R.editingId != null;
+          if (hasCur && bEdit.dataset.armed !== "1") {
+            bEdit.dataset.armed = "1";
+            bEdit.textContent = "Tap again — replace";
+            fx("toggle");
+            setTimeout(() => {
+              if (document.body.contains(bEdit)) {
+                bEdit.dataset.armed = "";
+                bEdit.textContent = "Edit";
+              }
+            }, 3500);
+            return;
+          }
+          bEdit.dataset.armed = "";
+          bEdit.textContent = "Edit";
+          startEditSession(id);
+          return;
+        }
         const b = e.target.closest(".hdel");
         if (!b) return;
         const id = b.dataset.id;
         if (b.dataset.armed === "1") {
           HST = HST.filter((r) => String(r.id) !== String(id));
+          if (String(R.editingId) === String(id)) {
+            R.editingId = null;
+            R.entries = {};
+            R.date = todayISO();
+            editSnapshot = null;
+          }
           saveR();
           fx("clear");
           requestRender();
