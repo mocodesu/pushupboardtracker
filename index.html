@@ -2407,6 +2407,21 @@ function renderBoardControls(){
 function setStageForSel(v){
   if(!sel)return;
   const curKey=kk(sel);
+  const curA=sel.a,curB=sel.b;
+  let autoLogged=null;
+  /* Mark done / Mastered → auto-log the target reps as a set if none are recorded yet */
+  if(v>=2 && !R.editingId){
+    const sets=setsOf(curKey);
+    if(!sets.length){
+      const t=targetOf(curKey);
+      if(t!=null&&t>0){
+        const e=ent(curKey);
+        e.sets.push(t);
+        newSetInfo={k:curKey,idx:e.sets.length-1};
+        autoLogged=t;
+      }
+    }
+  }
   if(v)S[curKey]=v;else delete S[curKey];
   save();
   animPairKey=curKey;
@@ -2414,6 +2429,10 @@ function setStageForSel(v){
   fx(v===1?'tried':v===2?'done':v===3?'mastered':'notdone');
   if(v>=2&&autoAdvance&&!R.editingId){
     autoAdvanceAfter(curKey);
+  }
+  if(autoLogged!=null){
+    const nx=sel?` Next: holes ${sel.a} & ${sel.b}.`:'';
+    $('msg').textContent=`Logged ${autoLogged} reps for holes ${curA} & ${curB} and marked done.${nx}`;
   }
   requestRender();
 }
